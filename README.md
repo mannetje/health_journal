@@ -83,6 +83,9 @@ Questions about your values go to your doctor or pharmacist. The rules behind th
 - **Secure Screen Protection:** Optional `FLAG_SECURE` mode blocks screenshots and hides app switcher preview cards. *([privacy and security](docs/dev/privacy-and-security.md))*
 - **Encrypted Backup:** One passphrase-protected `.hjbackup` file (Argon2id, AES-256-GCM) with all profiles, entries, migraines and medication. Restore on any device, merging without overwriting, or after a lost key. The [file format](docs/backup-format/README.md) is published, so the data can be recovered [without the app](docs/backup-format/recover-your-data.md).
 - **Complete Data Portability:** Standardized UTF-8 CSV import and export for all health metrics, medications, and comments (unencrypted, with a warning). Supports auto-detecting Libra CSV files. *([spec](openspec/specs/data-export/spec.md))*
+- **FHIR-based export:** Export weight, blood pressure and pulse as a JSON file based on FHIR® and the Dutch zib (Zorginformatiebouwstenen). Not intended for clinical use; use it at your own risk. Birth date and sex are opt-in; no name or national identifier is included by default. *([dev doc](docs/dev/fhir-based-export.md))*
+
+  > HL7, FHIR and the FHIR [FLAME DESIGN] are the registered trademarks of Health Level Seven International and their use does not constitute endorsement by HL7.
 
 #### 🌍 Customization & Localization
 - **Dutch & English Localization:** Fully localized UI text in English and Dutch, with manual language selection or system default. *([spec](openspec/specs/localization/spec.md), [add a translation](docs/dev/how-to/add-a-translation.md))*
@@ -260,6 +263,7 @@ All data files must be encoded in **UTF-8**.
 | **Activity Session** | CSV | `start_timestamp,end_timestamp,distance_m,duration_s,comment` | `2026-09-09T18:00:00Z,2026-09-09T18:45:00Z,5200,2700,Evening walk` |
 | **Migraine** | CSV (several values in one cell are joined with a pipe) | `start_timestamp,woke_up_with_it,end_timestamp,intensity,areas,pain_character,type,symptoms,triggers,took_something,medication_text,second_dose,intensity_after_2h,relief_methods,custom_triggers,custom_relief_methods,medication_helped_me,relief_helped_me,activities,comment` | `2026-10-20T06:30:00Z,false,2026-10-20T10:00:00Z,6,LEFT_SIDE\|TEMPLES,THROBBING,WITH_AURA,AURA\|NAUSEA,STRESS,false,,false,,,,,false,false,,` |
 | **Weight (Libra)** | Libra CSV (`net.cachapa.libra`) | `#Units: kg\|lbs`, `#date;weight;...` (semicolon-delimited) | `2026-09-09T08:00:00.000Z;74.5;;;` |
+| **Weight, Blood pressure & Pulse** | FHIR R4 JSON Bundle (based on FHIR, Dutch zib) | FHIR `collection` Bundle with one `Patient` and `Observation` resources | `healthjournal-2026-11-27.json` |
 
 ---
 

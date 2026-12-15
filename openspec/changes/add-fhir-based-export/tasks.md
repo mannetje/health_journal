@@ -29,5 +29,5 @@
 - [ ] 3.2 Fix or document every error and warning
 
 ## 4. Documentation and release
-- [ ] 4.1 `docs/dev/zib-mapping.md` status per exported metric; export page in `docs/dev/`; README; CHANGELOG
+- [x] 4.1 `docs/dev/zib-mapping.md` status per exported metric; export page in `docs/dev/`; README; CHANGELOG
 - [ ] 4.2 Archive the change into `openspec/specs/`; release
