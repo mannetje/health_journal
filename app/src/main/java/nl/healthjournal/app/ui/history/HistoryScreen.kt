@@ -579,7 +579,10 @@ private fun HistoryList(
             onDismissRequest = { showExportDialog = false },
             title = { Text(stringResource(R.string.history_export_dialog_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
                         stringResource(R.string.history_export_comments_note),
                         style = MaterialTheme.typography.bodySmall,
@@ -719,7 +722,10 @@ private fun HistoryList(
             onDismissRequest = { showImportDialog = false },
             title = { Text(stringResource(R.string.history_import_dialog_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
