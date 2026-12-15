@@ -3,9 +3,10 @@
 **Document Owner:** Principal Software Architect & Principal Engineer  
 **Target System:** `Health Journal` (Android, Kotlin, Jetpack Compose, Room, Multi-Module Gradle)  
 **Date:** November 2026  
-**Document Locations:**
-- Project Repository: [`docs/dev/architecture-review-and-recommendations.md`](file:///home/scrape/development/code/health_journal/docs/dev/architecture-review-and-recommendations.md)
-- Agent Artifact Directory: `/home/scrape/.gemini/antigravity-cli/brain/6400ddce-f214-4d46-8127-cce5fb45a1ea/architecture_review_and_recommendations.md`
+**Document location:** this file (`docs/dev/architecture-review-and-recommendations2.md`).  
+
+
+> **Status note (added 2026-12-15).** This review was written against an earlier code layout and is kept as a record of the analysis. Since then the proposals in section 5 to 7 were carried out under other names: `HealthLogRepositoryPort` no longer exists (ports are split per feature, in the `port` folders of `metrics`, `medication`, `migraine` and `profile`), and the command and query dispatcher exists as `Dispatcher.kt` and `DefaultDispatcher.kt`. File paths below were updated to where the files are now; line numbers were removed because they no longer match. A name without a folder (for example `HealthLogRepositoryPort.kt`, `HistoryViewModelTest.kt`) refers to a file that does not exist in the repository now. Sections that describe the code as it was (for example the fat port) describe the past, not the current code.
 
 ---
 
@@ -14,8 +15,8 @@
 The `Health Journal` codebase demonstrates commendable technical discipline:
 - Strong physical module isolation via Gradle (`:domain`, `:data`, `:app`).
 - Zero framework pollution in the pure Kotlin JVM core (`:domain`).
-- Automated architectural enforcement ([`RepositoryGuardrailsTest.kt`](file:///home/scrape/development/code/health_journal/app/src/test/java/nl/healthjournal/app/RepositoryGuardrailsTest.kt#L99-L112)).
-- Rich, side-effect-free domain derivation for medication and adherence calculation ([`Pillbox.kt`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/model/medication/Pillbox.kt)).
+- Automated architectural enforcement ([`RepositoryGuardrailsTest.kt`](../../app/src/test/java/nl/healthjournal/app/RepositoryGuardrailsTest.kt)).
+- Rich, side-effect-free domain derivation for medication and adherence calculation ([`Pillbox.kt`](../../domain/src/main/kotlin/nl/healthjournal/domain/medication/model/Pillbox.kt)).
 
 However, as features have grown across six distinct health metrics, medication, migraines, and mindfulness, the system has developed serious structural friction:
 1. **Use Case Explosion**: Fine-grained, single-method classes have proliferated, forcing ViewModels to invent synthetic parameter bundles (e.g., `EntryUseCases` containing 14 use cases).
@@ -66,7 +67,7 @@ flowchart TD
 ### Smell 1: Use Case Explosion & Synthetic Parameter Bundling
 
 #### Location
-[`HistoryViewModel.kt#L66-L82`](file:///home/scrape/development/code/health_journal/app/src/main/java/nl/healthjournal/app/ui/history/HistoryViewModel.kt#L66-L82) and [`UseCaseModule.kt#L46-L65`](file:///home/scrape/development/code/health_journal/app/src/main/java/nl/healthjournal/app/di/UseCaseModule.kt#L46-L65).
+[`HistoryViewModel.kt`](../../app/src/main/java/nl/healthjournal/app/ui/history/HistoryViewModel.kt) and [`UseCaseModule.kt`](../../app/src/main/java/nl/healthjournal/app/di/UseCaseModule.kt).
 
 #### Symptom
 To avoid an unmanageable constructor signature in `HistoryViewModel`, the developers created synthetic parameter carrier classes:
@@ -91,7 +92,7 @@ data class EntryUseCases(
 )
 ```
 
-Similarly, [`MedicationViewModel.kt`](file:///home/scrape/development/code/health_journal/app/src/main/java/nl/healthjournal/app/ui/medication/MedicationViewModel.kt) relies on `MedicationUseCases` containing 8 separate use cases.
+Similarly, [`MedicationViewModel.kt`](../../app/src/main/java/nl/healthjournal/app/ui/medication/MedicationViewModel.kt) relies on `MedicationUseCases` containing 8 separate use cases.
 
 #### Architectural Impact
 Creating individual single-action classes (`DeleteWeightUseCase`, `DeleteBloodPressureUseCase`, `DeleteGlucoseUseCase`, etc.) when all they do is invoke `repository.delete*(id)` is procedural decomposition disguised as object orientation. The ViewModel is still coupled to 14 separate classes, and every new metric demands creating two new use case files, registering them in Hilt, and updating the wrapper tuple.
@@ -101,7 +102,7 @@ Creating individual single-action classes (`DeleteWeightUseCase`, `DeleteBloodPr
 ### Smell 2: Layer Boundary Leakage (Secondary Ports in Driving Adapters)
 
 #### Location
-[`HistoryViewModel.kt#L125-L135`](file:///home/scrape/development/code/health_journal/app/src/main/java/nl/healthjournal/app/ui/history/HistoryViewModel.kt#L125-L135).
+[`HistoryViewModel.kt`](../../app/src/main/java/nl/healthjournal/app/ui/history/HistoryViewModel.kt).
 
 #### Symptom
 `HistoryViewModel` directly injects and invokes secondary (driven) SPI ports alongside its use cases:
@@ -120,10 +121,10 @@ In both Hexagonal and Clean Architecture, **driving adapters (UI ViewModels) mus
 ### Smell 3: The "Fat Port" Anti-Pattern (ISP Violation)
 
 #### Location
-[`HealthLogRepositoryPort.kt#L13-L67`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/port/secondary/HealthLogRepositoryPort.kt#L13-L67).
+`HealthLogRepositoryPort.kt`.
 
 #### Symptom
-While `Migraine` and `Medication` were given dedicated ports ([`MigraineRepositoryPort`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/port/secondary/MigraineRepositoryPort.kt) and [`MedicationRepositoryPort`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/port/secondary/MedicationRepositoryPort.kt)), all standard health metrics were lumped into a single 67-line port containing 25+ CRUD and observer methods:
+While `Migraine` and `Medication` were given dedicated ports ([`MigraineRepositoryPort`](../../domain/src/main/kotlin/nl/healthjournal/domain/migraine/port/MigraineRepositoryPort.kt) and [`MedicationRepositoryPort`](../../domain/src/main/kotlin/nl/healthjournal/domain/medication/port/MedicationRepositoryPort.kt)), all standard health metrics were lumped into a single 67-line port containing 25+ CRUD and observer methods:
 
 ```kotlin
 interface HealthLogRepositoryPort {
@@ -144,7 +145,7 @@ This violates the **Interface Segregation Principle (ISP)**. Classes that only c
 ### Smell 4: Invariant Duplication & Untyped Exception Handling
 
 #### Location
-[`LoggingViewModel.kt#L451-L572`](file:///home/scrape/development/code/health_journal/app/src/main/java/nl/healthjournal/app/ui/logging/LoggingViewModel.kt#L451-L572) and [`BloodPressureReading.kt#L8-L23`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/model/metrics/BloodPressureReading.kt#L8-L23).
+[`LoggingViewModel.kt`](../../app/src/main/java/nl/healthjournal/app/ui/logging/LoggingViewModel.kt) and [`BloodPressureReading.kt`](../../domain/src/main/kotlin/nl/healthjournal/domain/metrics/model/BloodPressureReading.kt).
 
 #### Symptom
 1. In `LoggingViewModel.kt`:
@@ -172,7 +173,7 @@ This violates the **Interface Segregation Principle (ISP)**. Classes that only c
 ### Smell 5: The "God-Class" Mutation Switch in `LoggingViewModel`
 
 #### Location
-[`LoggingViewModel.kt#L131-L165`](file:///home/scrape/development/code/health_journal/app/src/main/java/nl/healthjournal/app/ui/logging/LoggingViewModel.kt#L131-L165) & [`#L460-L564`](file:///home/scrape/development/code/health_journal/app/src/main/java/nl/healthjournal/app/ui/logging/LoggingViewModel.kt#L460-L564).
+[`LoggingViewModel.kt`](../../app/src/main/java/nl/healthjournal/app/ui/logging/LoggingViewModel.kt) & another part of the same file.
 
 #### Symptom
 `LoggingViewModel` injects 10 dependencies (6 record use cases, 2 repositories, preferences, display orders). Its `saveCurrentMetric()` method is a monolithic 105-line `when (_uiState.value.selectedMetric)` branch handling conversions, timestamps, and use case invocations for every metric in the app.
@@ -208,10 +209,10 @@ flowchart LR
 
 | Architectural Dimension | Hexagonal Architecture (Ports & Adapters) | Clean Architecture | Health Journal's Actual State |
 | :--- | :--- | :--- | :--- |
-| **Foundational Concept** | **Symmetry across the boundary.** The app is an isolated entity; the outside world consists of driving actors and driven infrastructure. | **Concentric Rings & Dependency Rule.** Dependencies point strictly inwards toward Enterprise Business Rules. | Labelled as Hexagonal ([ADR 0002](file:///home/scrape/development/code/health_journal/docs/adr/0002-hexagonal-architecture.md)), but borrows Clean Architecture's Use Case concept. |
+| **Foundational Concept** | **Symmetry across the boundary.** The app is an isolated entity; the outside world consists of driving actors and driven infrastructure. | **Concentric Rings & Dependency Rule.** Dependencies point strictly inwards toward Enterprise Business Rules. | Labelled as Hexagonal ([ADR 0002](../../docs/adr/0002-hexagonal-architecture.md)), but borrows Clean Architecture's Use Case concept. |
 | **Internal Organization** | **Unspecified.** The inside of the hexagon can be DDD aggregates, transaction scripts, or functional pipelines. | **Prescriptive.** Explicit 4-tier stratification: Entities $\rightarrow$ Use Cases $\rightarrow$ Interface Adapters $\rightarrow$ Frameworks. | Prescribes Use Cases (`usecase/`) + Domain Models (`model/`). |
 | **Primary (Driving) Boundary** | Requires **Driving Port interfaces**. UI adapters call ports; the core implements them. | Requires **Input Boundaries** (interfaces implemented by Interactors) and **Request Models**. | **Missing.** No primary ports or input boundaries exist. ViewModels depend directly on concrete Use Case classes. |
-| **Secondary (Driven) Boundary** | Requires **Driven Port interfaces** (SPIs implemented by driven adapters). | Requires **Gateways / Output Boundaries** implemented by interface adapters. | **Present.** Well-defined secondary interfaces under [`domain/port/secondary/`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/port/secondary/). |
+| **Secondary (Driven) Boundary** | Requires **Driven Port interfaces** (SPIs implemented by driven adapters). | Requires **Gateways / Output Boundaries** implemented by interface adapters. | **Present.** Well-defined secondary interfaces under the old `port/secondary` folder (now one `port` folder per feature). |
 | **Output / Return Mechanics** | Ports return domain models or result primitives directly. | Interactors pass `ResponseModel` DTOs to an **Output Boundary**, which the **Presenter** converts to UI ViewModel state. | Direct invocation: Use Cases return domain models or throw exceptions directly to the ViewModel. |
 
 ### Architectural Diagnosis
@@ -253,16 +254,16 @@ flowchart TD
 A major strength of `Health Journal` is that it avoids a single monolithic "God Aggregate". Instead, it naturally partitions into five distinct **Bounded Contexts**:
 
 1. **Profile & Identity Context (`model/profile/`)**:
-   - *Concepts:* [`Profile`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/model/profile/Profile.kt), [`ProfileId`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/model/common/ProfileId.kt), `Sex`, `BirthDate`, `HeightCm`.
+   - *Concepts:* [`Profile`](../../domain/src/main/kotlin/nl/healthjournal/domain/profile/model/Profile.kt), [`ProfileId`](../../domain/src/main/kotlin/nl/healthjournal/domain/shared/model/ProfileId.kt), `Sex`, `BirthDate`, `HeightCm`.
    - *Role:* Upstream supplier for personal context. It defines the identity anchor for all health history.
 2. **Medication & Pillbox Context (`model/medication/`)**:
-   - *Concepts:* [`Medication`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/model/medication/Medication.kt), [`ScheduleVersion`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/model/medication/Schedule.kt), [`Intake`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/model/medication/Intake.kt), [`PillboxDay`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/model/medication/Pillbox.kt), [`Adherence`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/model/medication/Adherence.kt).
+   - *Concepts:* [`Medication`](../../domain/src/main/kotlin/nl/healthjournal/domain/medication/model/Medication.kt), [`ScheduleVersion`](../../domain/src/main/kotlin/nl/healthjournal/domain/medication/model/Schedule.kt), [`Intake`](../../domain/src/main/kotlin/nl/healthjournal/domain/medication/model/Intake.kt), [`PillboxDay`](../../domain/src/main/kotlin/nl/healthjournal/domain/medication/model/Pillbox.kt), [`Adherence`](../../domain/src/main/kotlin/nl/healthjournal/domain/medication/model/Adherence.kt).
    - *Ubiquitous Language:* "Slots" (planned dosage times), "Intakes" (recorded outcomes: Taken/Skipped), "Pillbox" (pure daily projection).
 3. **Clinical Metrics Context (`model/metrics/`, `model/nhg/`)**:
    - *Concepts:* `BloodPressureEntry`, `GlucoseEntry`, `WeightEntry`, `WaistCircumferenceEntry`, `OxygenSaturationEntry`, `ActivitySession`.
    - *Ubiquitous Language:* Dutch NHG classification categories ("Normal", "Elevated", "Pre-hypertension"), "Range Labels" (never clinical verdicts).
 4. **Migraine Context (`model/migraine/`)**:
-   - *Concepts:* [`MigraineEntry`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/model/migraine/MigraineEntry.kt), `MigraineTag`, `MigraineStatistics`.
+   - *Concepts:* [`MigraineEntry`](../../domain/src/main/kotlin/nl/healthjournal/domain/migraine/model/MigraineEntry.kt), `MigraineTag`, `MigraineStatistics`.
    - *Ubiquitous Language:* Episodes with optional duration (ongoing vs. resolved), aura, pain areas, triggers, relief methods.
 5. **Mindfulness Context (`model/mindfulness/`)**:
    - *Concepts:* `BreathingPattern`, `BreathingTimer`, `MeditationTimer`, `GuidedExercise`, `ToneSynth`.
@@ -310,7 +311,7 @@ classDiagram
 ```
 
 #### Where Health Journal Excels: The `Medication` Aggregate Root
-The pillbox design in [`Medication.kt`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/model/medication/Medication.kt) is an exemplary DDD aggregate:
+The pillbox design in [`Medication.kt`](../../domain/src/main/kotlin/nl/healthjournal/domain/medication/model/Medication.kt) is an exemplary DDD aggregate:
 - It protects its internal history: when a dosage schedule changes, it appends a new `ScheduleVersion` with an `effectiveFrom` date, preserving previous days' plans.
 - It computes state purely: `plannedFor(date)` calculates doses on the fly.
 - Outside code cannot put `Medication` into an invalid temporal state.
@@ -335,9 +336,9 @@ In contrast to `Medication`, the clinical metrics context is modeled anemically:
 
 #### Analysis of Value Objects in Health Journal
 The codebase uses Value Objects effectively in many areas:
-- [`BloodPressureReading`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/model/metrics/BloodPressureReading.kt): encapsulates `systolic`, `diastolic`, `pulse`, ensuring `systolic > diastolic`.
-- [`GlucoseLevel`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/model/metrics/GlucoseLevel.kt): encapsulates raw decimal concentration and handles unit conversions (`fromMgDl`) while enforcing positive bounds.
-- [`MeasurementId`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/model/common/MeasurementId.kt), [`ProfileId`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/model/common/ProfileId.kt): Strongly typed ID value objects preventing ID-swapping bugs.
+- [`BloodPressureReading`](../../domain/src/main/kotlin/nl/healthjournal/domain/metrics/model/BloodPressureReading.kt): encapsulates `systolic`, `diastolic`, `pulse`, ensuring `systolic > diastolic`.
+- [`GlucoseLevel`](../../domain/src/main/kotlin/nl/healthjournal/domain/metrics/model/GlucoseLevel.kt): encapsulates raw decimal concentration and handles unit conversions (`fromMgDl`) while enforcing positive bounds.
+- [`MeasurementId`](../../domain/src/main/kotlin/nl/healthjournal/domain/shared/model/MeasurementId.kt), [`ProfileId`](../../domain/src/main/kotlin/nl/healthjournal/domain/shared/model/ProfileId.kt): Strongly typed ID value objects preventing ID-swapping bugs.
 
 #### The Value Object Flaw: Exception Throwing in Constructors
 A significant flaw in the current Value Objects is reliance on Kotlin's `init { require(...) }`:
@@ -349,7 +350,7 @@ init {
 ```
 **Why this violates DDD best practices:**
 1. In Domain-Driven Design, creating a Value Object should be an expected operation that can fail gracefully without tearing down the call stack with an unchecked `IllegalArgumentException`.
-2. When constructors throw raw exceptions, ViewModels either crash or are forced to replicate validation logic ahead of time (`LoggingViewModel.kt#L532`).
+2. When constructors throw raw exceptions, ViewModels either crash or are forced to replicate validation logic ahead of time (`LoggingViewModel.kt`).
 
 #### The Solution: The Safe VO Factory Pattern
 Value Objects should expose private constructors and explicit factory methods returning `CommandResult<VO>` or `Result<VO>`:
@@ -417,7 +418,7 @@ flowchart TD
 | **Examples in Codebase** | `NhgBloodPressureCategory.classify`, `Pillbox.dayOf`, `Adherence.calculate`, `BreathingTimer`. | `RecordBloodPressureHandler`, `DeleteEntryHandler`, `RearmRemindersUseCase`. |
 
 #### DDD Critique of Current State
-In [`LoggingViewModel.kt`](file:///home/scrape/development/code/health_journal/app/src/main/java/nl/healthjournal/app/ui/logging/LoggingViewModel.kt#L389), the ViewModel invokes Domain Services directly (`profile.classifyWaistCircumference(...)`, `NhgGlucoseCategory.classify(...)`) to provide live UI previews.  
+In [`LoggingViewModel.kt`](../../app/src/main/java/nl/healthjournal/app/ui/logging/LoggingViewModel.kt), the ViewModel invokes Domain Services directly (`profile.classifyWaistCircumference(...)`, `NhgGlucoseCategory.classify(...)`) to provide live UI previews.  
 This is actually **good, clean DDD**: Domain Services are pure functions of domain models and can be safely evaluated in presentation state machines without going through the persistence layer.
 
 However, the mutation logic (`saveCurrentMetric`) in `LoggingViewModel` acts like an ad-hoc Application Service rather than delegating to one.
@@ -619,7 +620,7 @@ flowchart TD
 
 ### Step 1: Segregate `HealthLogRepositoryPort` (ISP Compliance - Clean Cut)
 
-Decompose [`HealthLogRepositoryPort.kt`](file:///home/scrape/development/code/health_journal/domain/src/main/kotlin/nl/healthjournal/domain/port/secondary/HealthLogRepositoryPort.kt) into isolated, focused repository interfaces under `domain/port/secondary/`:
+Decompose `HealthLogRepositoryPort.kt` into isolated, focused repository interfaces under the old `port/secondary` folder (now one `port` folder per feature):
 
 ```kotlin
 package nl.healthjournal.domain.port.secondary
@@ -655,7 +656,7 @@ interface BloodPressureRepositoryPort {
 
 ### Step 2: Define Domain Errors, Commands & Results (`:domain`)
 
-Create `domain/src/main/kotlin/nl/healthjournal/domain/command/Contracts.kt`:
+Create `domain/src/main/kotlin/nl/healthjournal/domain/shared/command/Dispatcher.kt`:
 
 ```kotlin
 package nl.healthjournal.domain.command
@@ -1012,17 +1013,17 @@ flowchart TD
 #### File Changes
 | Action | File Path | Description |
 | :--- | :--- | :--- |
-| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/port/secondary/WeightRepositoryPort.kt` | Segregated interface for weight CRUD & flows. |
-| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/port/secondary/BloodPressureRepositoryPort.kt` | Segregated interface for blood pressure CRUD & flows. |
-| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/port/secondary/GlucoseRepositoryPort.kt` | Segregated interface for glucose CRUD & flows. |
-| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/port/secondary/ActivityRepositoryPort.kt` | Segregated interface for activity session CRUD & flows. |
-| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/port/secondary/WaistCircumferenceRepositoryPort.kt` | Segregated interface for waist circumference CRUD & flows. |
-| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/port/secondary/OxygenSaturationRepositoryPort.kt` | Segregated interface for oxygen saturation CRUD & flows. |
+| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/metrics/port/WeightRepositoryPort.kt` | Segregated interface for weight CRUD & flows. |
+| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/metrics/port/BloodPressureRepositoryPort.kt` | Segregated interface for blood pressure CRUD & flows. |
+| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/metrics/port/GlucoseRepositoryPort.kt` | Segregated interface for glucose CRUD & flows. |
+| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/metrics/port/ActivityRepositoryPort.kt` | Segregated interface for activity session CRUD & flows. |
+| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/metrics/port/WaistCircumferenceRepositoryPort.kt` | Segregated interface for waist circumference CRUD & flows. |
+| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/metrics/port/OxygenSaturationRepositoryPort.kt` | Segregated interface for oxygen saturation CRUD & flows. |
 | **MODIFY** | `data/src/main/java/nl/healthjournal/data/repository/RoomHealthLogRepository.kt` | Implement all 6 segregated interfaces directly. |
 | **MODIFY** | `data/src/main/java/nl/healthjournal/data/DataModule.kt` | Expose the 6 ports individually from the singleton Room repository. |
 | **MODIFY** | `app/src/main/java/nl/healthjournal/app/di/DataPortsModule.kt` | Provide individual `@Provides` functions for each segregated port. |
 | **MODIFY** | `domain/src/main/kotlin/nl/healthjournal/domain/usecase/*` | Update existing use cases to inject only the specific port they require. |
-| **DELETE** | `domain/src/main/kotlin/nl/healthjournal/domain/port/secondary/HealthLogRepositoryPort.kt` | Deleted completely. |
+| **DELETE** | `HealthLogRepositoryPort.kt` | Deleted completely. |
 
 #### Verification Commands
 ```bash
@@ -1039,10 +1040,10 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew :app:testDebugUnitTest
 #### File Changes
 | Action | File Path | Description |
 | :--- | :--- | :--- |
-| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/command/Contracts.kt` | Core types: `Command`, `Query<R>`, `DomainError`, `CommandResult<T>`, `CommandHandler<C, R>`, `QueryHandler<Q, R>`, `CommandDispatcher`. |
-| **CREATE** | `app/src/main/java/nl/healthjournal/app/command/DefaultCommandDispatcher.kt` | In-process dispatcher routing commands/queries via Hilt provider maps. |
-| **CREATE** | `app/src/main/java/nl/healthjournal/app/di/CommandModule.kt` | Hilt module declaring `@Multibinds` for command and query handlers, binding `DefaultCommandDispatcher`. |
-| **CREATE** | `app/src/test/java/nl/healthjournal/app/command/CommandDispatcherTest.kt` | JVM tests verifying command routing, missing handler failures, and exception propagation. |
+| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/shared/command/Dispatcher.kt` | Core types: `Command`, `Query<R>`, `DomainError`, `CommandResult<T>`, `CommandHandler<C, R>`, `QueryHandler<Q, R>`, `CommandDispatcher`. |
+| **CREATE** | `app/src/main/java/nl/healthjournal/app/command/DefaultDispatcher.kt` | In-process dispatcher routing commands/queries via Hilt provider maps. |
+| **CREATE** | `app/src/main/java/nl/healthjournal/app/command/CommandModule.kt` | Hilt module declaring `@Multibinds` for command and query handlers, binding `DefaultCommandDispatcher`. |
+| **CREATE** | `app/src/test/java/nl/healthjournal/app/command/DefaultDispatcherTest.kt` | JVM tests verifying command routing, missing handler failures, and exception propagation. |
 
 ---
 
@@ -1052,12 +1053,12 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew :app:testDebugUnitTest
 #### File Changes
 | Action | File Path | Description |
 | :--- | :--- | :--- |
-| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/command/entry/DeleteEntryCommand.kt` | Command DTO and `DeleteEntryHandler` consolidating all 7 delete operations. |
-| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/command/entry/RecordMetricCommands.kt` | `RecordBloodPressureCommand`, `RecordWeightCommand`, etc., with internal invariant validation returning `CommandResult`. |
-| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/command/data/DataExchangeCommands.kt` | `ExportCsvQuery` & `ExportCsvQueryHandler`, `ImportCsvCommand` & `ImportCsvCommandHandler`. |
-| **MODIFY** | `app/src/main/java/nl/healthjournal/app/di/CommandModule.kt` | Register new handlers into Hilt multibindings (`@IntoMap @ClassKey(...)`). |
-| **CREATE** | `domain/src/test/kotlin/nl/healthjournal/domain/command/DeleteEntryHandlerTest.kt` | Pure JVM unit tests for all 7 delete scenarios. |
-| **CREATE** | `domain/src/test/kotlin/nl/healthjournal/domain/command/RecordBloodPressureHandlerTest.kt` | Tests for validation failure results and success paths. |
+| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/shared/command/EntryCommands.kt` | Command DTO and `DeleteEntryHandler` consolidating all 7 delete operations. |
+| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/metrics/command/` | `RecordBloodPressureCommand`, `RecordWeightCommand`, etc., with internal invariant validation returning `CommandResult`. |
+| **CREATE** | `domain/src/main/kotlin/nl/healthjournal/domain/shared/command/CsvCommands.kt` | `ExportCsvQuery` & `ExportCsvQueryHandler`, `ImportCsvCommand` & `ImportCsvCommandHandler`. |
+| **MODIFY** | `app/src/main/java/nl/healthjournal/app/command/CommandModule.kt` | Register new handlers into Hilt multibindings (`@IntoMap @ClassKey(...)`). |
+| **CREATE** | `domain/src/test/kotlin/nl/healthjournal/domain/shared/command/DeleteEntryHandlerTest.kt` | Pure JVM unit tests for all 7 delete scenarios. |
+| **CREATE** | `domain/src/test/kotlin/nl/healthjournal/domain/metrics/command/MetricCommandHandlersTest.kt` | Tests for validation failure results and success paths. |
 
 ---
 
@@ -1073,8 +1074,8 @@ JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew :app:testDebugUnitTest
 | **MODIFY** | `app/src/main/java/nl/healthjournal/app/di/UseCaseModule.kt` | Delete the `@Provides fun entryUseCases(...)` provider function. |
 | **MODIFY** | `app/src/main/java/nl/healthjournal/app/ui/logging/LoggingViewModel.kt` | Migrate from 6 record use cases to `dispatcher.dispatch(Record*Command)`. Remove duplicated range validation. |
 | **DELETE** | `domain/src/main/kotlin/nl/healthjournal/domain/usecase/Delete*UseCase.kt` | Delete obsolete single-method use case files (`DeleteWeightUseCase.kt`, `DeleteBloodPressureUseCase.kt`, etc.). |
-| **MODIFY** | `app/src/test/java/nl/healthjournal/app/ui/history/HistoryViewModelTest.kt` | Update mock setup to use fake/mock `CommandDispatcher`. |
-| **MODIFY** | `app/src/test/java/nl/healthjournal/app/ui/logging/LoggingViewModelTest.kt` | Update tests for command dispatching. |
+| **MODIFY** | `HistoryViewModelTest.kt` | Update mock setup to use fake/mock `CommandDispatcher`. |
+| **MODIFY** | `LoggingViewModelTest.kt` | Update tests for command dispatching. |
 
 ---
 
