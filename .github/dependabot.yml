@@ -39,6 +39,12 @@ updates:
         versions: [">= 1.19"]
       - dependency-name: "com.patrykandpatrick.vico:*"
         versions: [">= 3.3"]
+      # CodeQL (the Analyze Kotlin check) supports Kotlin versions below 2.4.30 only, so Kotlin 2.5
+      # fails that check. Remove these two rules when CodeQL supports Kotlin 2.5.
+      - dependency-name: "org.jetbrains.kotlin:*"
+        versions: [">= 2.5"]
+      - dependency-name: "org.jetbrains.kotlin.*"
+        versions: [">= 2.5"]
 
   - package-ecosystem: github-actions
     directory: /
