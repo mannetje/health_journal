@@ -29,6 +29,7 @@ These specs are the platform-neutral source of truth for every business rule. A 
 | [privacy](privacy/spec.md) | No transmission, controlled export, no sensitive logging |
 | [compliance](compliance/spec.md) | Intended purpose, no advice, wording rules, review gate |
 | [data-export](data-export/spec.md) | CSV export and import, Libra |
+| [fhir-based-export](fhir-based-export/spec.md) | User-initiated FHIR-based JSON export (Dutch zib2020), no clinical claims |
 | [data-backup](data-backup/spec.md) | One passphrase-encrypted `.hjbackup` file, published format, merge on restore |
 | [localization](localization/spec.md) | Languages, region, message resolution |
 | [migraine](migraine/spec.md) | Migraine entries, personal tags, History card, graph view and calendar, CSV and backup, plain facts only |

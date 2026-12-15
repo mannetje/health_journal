@@ -1,7 +1,7 @@
 # Design: FHIR-based export
 
 ## Context
-The app is a personal, offline log (ADR 0021, ADR 0026). It makes no claim to follow the zibs ([zib-mapping](../../../docs/dev/zib-mapping.md)), exchanges nothing with care systems and has no `INTERNET` permission. CSV and `.hjbackup` are the existing exports. This design adds a third that follows the Nictiz FHIR profiles as closely as the stored data allows, without claiming conformance or interoperability.
+The app is a personal, offline log (ADR 0021, ADR 0026). It makes no claim to follow the zibs ([zib-mapping](../../../../docs/dev/zib-mapping.md)), exchanges nothing with care systems and has no `INTERNET` permission. CSV and `.hjbackup` are the existing exports. This design adds a third that follows the Nictiz FHIR profiles as closely as the stored data allows, without claiming conformance or interoperability.
 
 ## Decisions
 

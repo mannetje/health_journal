@@ -30,4 +30,4 @@
 
 ## 4. Documentation and release
 - [x] 4.1 `docs/dev/zib-mapping.md` status per exported metric; export page in `docs/dev/`; README; CHANGELOG
-- [ ] 4.2 Archive the change into `openspec/specs/`; release
+- [x] 4.2 Archive the change into `openspec/specs/`; release
