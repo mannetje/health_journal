@@ -40,7 +40,7 @@ object FhirBasedBundleWriter {
         root.put("timestamp", formatOffsetDateTime(exportTime, zoneId))
 
         val meta = JSONObject()
-        meta.put("source", "Health Journal $appVersion, package ${FhirConstants.PACKAGE_NAME} ${FhirConstants.PACKAGE_VERSION}")
+        meta.put("source", "urn:health-journal:app:$appVersion:${FhirConstants.PACKAGE_NAME}:${FhirConstants.PACKAGE_VERSION}")
         root.put("meta", meta)
 
         val entryArray = JSONArray()

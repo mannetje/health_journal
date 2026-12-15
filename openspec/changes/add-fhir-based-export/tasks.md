@@ -25,8 +25,8 @@
 - [x] 2.3 Emulator pass: English and Dutch, light and dark, screenshots of the dialog
 
 ## 3. Verification
-- [ ] 3.1 Run the HL7 validator with the Nictiz package over sample bundles; record the result and the package version in `docs/dev/testing.md`
-- [ ] 3.2 Fix or document every error and warning
+- [x] 3.1 Run the HL7 validator with the Nictiz package over sample bundles; record the result and the package version in `docs/dev/testing.md`
+- [x] 3.2 Fix or document every error and warning
 
 ## 4. Documentation and release
 - [x] 4.1 `docs/dev/zib-mapping.md` status per exported metric; export page in `docs/dev/`; README; CHANGELOG

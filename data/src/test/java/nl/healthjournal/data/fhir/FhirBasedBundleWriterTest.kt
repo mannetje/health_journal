@@ -78,8 +78,9 @@ class FhirBasedBundleWriterTest {
 
         val meta = bundle.getJSONObject("meta")
         val source = meta.getString("source")
-        assertTrue("Source marker contains app version", source.contains("Health Journal 1.7.7"))
-        assertTrue("Source marker contains package name and version", source.contains("package nictiz.fhir.nl.r4.zib2020 0.12.1-beta.1"))
+        assertFalse("Source marker must be a valid URI without whitespace", source.any { it.isWhitespace() })
+        assertTrue("Source marker contains app version", source.contains("1.7.7"))
+        assertTrue("Source marker contains package name and version", source.contains("nictiz.fhir.nl.r4.zib2020:0.12.1-beta.1"))
 
         // Ensure no claim/conformance words in source
         val bannedWords = listOf("compatible", "conforms", "certified", "interoperable", "ehr", "care")

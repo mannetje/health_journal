@@ -36,3 +36,6 @@ proguard/
 
 # Kotlin compiler session/cache
 .kotlin/
+
+# Local HL7 FHIR validator jar (downloaded on demand)
+tools/validator_cli.jar
