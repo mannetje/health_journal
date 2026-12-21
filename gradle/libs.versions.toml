@@ -16,7 +16,7 @@ biometric = "1.4.0"
 # ADR 0024 dependency (exception to ADR 0003): Argon2id for the portable backup
 bouncycastle = "1.87"
 coreKtx = "1.15.0"
-fragment = "1.9.1"
+fragment = "1.9.2"
 lifecycle = "2.8.7"
 activityCompose = "1.9.3"
 composeBom = "2026.12.00"
