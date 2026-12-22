@@ -27,7 +27,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run Android Lint
-        run: ./gradlew :app:lintDebug
+        run: bash scripts/gradle-retry.sh :app:lintDebug
 
       - name: Upload lint report
         if: always()

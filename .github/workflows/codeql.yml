@@ -37,7 +37,7 @@ jobs:
       - name: Build (no tests)
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug -x test
+          bash scripts/gradle-retry.sh assembleDebug -x test
 
       - name: Analyze
         uses: github/codeql-action/analyze@v4
