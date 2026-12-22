@@ -63,7 +63,7 @@ jobs:
           target: google_apis
           profile: pixel_7
           disable-animations: true
-          script: ./gradlew :data:connectedDebugAndroidTest --console=plain
+          script: bash scripts/gradle-retry.sh :data:connectedDebugAndroidTest --console=plain
 
       - name: Upload test reports
         if: always()

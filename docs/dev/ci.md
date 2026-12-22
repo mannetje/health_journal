@@ -20,19 +20,23 @@ Every push and pull request is checked by GitHub Actions. This page lists what r
 The main workflow. In order:
 
 1. **Check developer docs** runs `scripts/check-docs.sh`: relative links must resolve and source paths named in `docs/dev` must exist.
-2. **Run Tests** runs `./gradlew test` for all three modules ([Testing](testing.md)).
+2. **Run Tests** runs `gradlew test` (through `scripts/gradle-retry.sh`) for all three modules ([Testing](testing.md)).
 3. **Unit test coverage** runs JaCoCo for `domain`, `data` and `app`. This step never fails the build.
 4. **Code statistics and coverage summary** runs `scripts/job-summary.sh`, which writes a lines-of-code table (cloc) and the line coverage per module to the run summary page.
 5. **Upload coverage reports** attaches the HTML and XML reports to the run as the `coverage-reports` artifact (kept 14 days).
-6. **Build Debug APK** runs `./gradlew assembleDebug`.
+6. **Build Debug APK** runs `gradlew assembleDebug` (through `scripts/gradle-retry.sh`).
 7. On a normal run the APK is uploaded as the `health-journal-debug-apk` artifact, so you can install a build of any pull request.
 8. On a **tag** `vX.Y.Z` the APK is renamed, the release notes are taken from `CHANGELOG.md` and a GitHub Release is published ([Releases](releases.md)).
+
+### Retry on download errors
+
+Every Gradle step in the workflows runs through `scripts/gradle-retry.sh`. Maven Central and the plugin portal sometimes fail a download for a moment (HTTP 429 rate limiting, "could not resolve plugin artifact", timeouts), most often when several pull requests build at the same time. When Gradle fails and the log shows one of those errors, the script waits 30 s, then 60 s, and runs Gradle again, at most 3 attempts in total. Any other failure (compile error, failing test, lint error) fails at once and is not retried. A retry shows as a warning in the run log.
 
 Where to look: open the run in the **Actions** tab. The summary page at the top shows the code statistics and the coverage table. Artifacts are at the bottom.
 
 ## Android Lint
 
-Runs `./gradlew :app:lintDebug`. The HTML report is uploaded as an artifact on every run, also when lint fails. Lint reports errors (they fail the check) and warnings (they do not). Fix an error in the code. Do not silence it unless you can explain why it is a false positive; if you do, put the suppression next to the code with a comment.
+Runs `gradlew :app:lintDebug` (through `scripts/gradle-retry.sh`). The HTML report is uploaded as an artifact on every run, also when lint fails. Lint reports errors (they fail the check) and warnings (they do not). Fix an error in the code. Do not silence it unless you can explain why it is a false positive; if you do, put the suppression next to the code with a comment.
 
 ## OpenSpec
 
