@@ -32,13 +32,6 @@ updates:
       # Major versions are reviewed by hand
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-      # These releases need compileSdk 37. Remove these rules after the compileSdk upgrade.
-      - dependency-name: "androidx.core:core-ktx"
-        versions: [">= 1.19"]
-      - dependency-name: "androidx.core:core"
-        versions: [">= 1.19"]
-      - dependency-name: "com.patrykandpatrick.vico:*"
-        versions: [">= 3.3"]
       # CodeQL (the Analyze Kotlin check) supports Kotlin versions below 2.4.30 only, so Kotlin 2.5
       # fails that check. Remove these two rules when CodeQL supports Kotlin 2.5.
       - dependency-name: "org.jetbrains.kotlin:*"
