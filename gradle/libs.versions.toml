@@ -23,7 +23,7 @@ composeBom = "2026.12.00"
 room = "2.8.5"
 
 # Charting
-vico = "3.2.3"
+vico = "3.4.0"
 
 # Testing
 junit = "4.13.2"
