@@ -4,6 +4,9 @@ All notable changes to Health Journal. Format follows [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+### Changed
+- **Release build uses R8:** the release build (the one F-Droid builds) is now shrunk and optimised with R8 and unused resources are removed. F-Droid asked for this. The APK on the GitHub Releases page is still the debug build and is not affected. No change in how the app looks or works.
+
 ### Added
 - **Export based on FHIR:** The History export dialog now has a section to export weight, blood pressure and pulse as a FHIR R4 JSON Bundle (based on FHIR and the Dutch zib). The file is saved to any location you pick on your device. No name or national identifier is included by default; date of birth and sex can be added with an opt-in checkbox. The file is not for clinical use; use it at your own risk. HL7, FHIR and the FHIR [FLAME DESIGN] are the registered trademarks of Health Level Seven International and their use does not constitute endorsement by HL7.
 

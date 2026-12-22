@@ -47,7 +47,10 @@ android {
             enableUnitTestCoverage = true
         }
         release {
-            isMinifyEnabled = false
+            // R8 shrinks, optimises and obfuscates the release build; resource shrinking removes
+            // unused resources. Keep rules for reflection and JNI live in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
