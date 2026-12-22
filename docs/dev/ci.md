@@ -6,7 +6,7 @@ Every push and pull request is checked by GitHub Actions. This page lists what r
 
 | Workflow | File | Runs on | What it does | Blocks a merge? |
 |----------|------|---------|--------------|-----------------|
-| **Android CI & Build APK** | `.github/workflows/android.yml` | push and pull request to `master`, tags `v*`, manual | Checks the docs, runs the unit tests, measures coverage, builds the debug APK, publishes a release on a tag | Yes (the check is called "Build & Test Android APK") |
+| **Android CI & Build APK** | `.github/workflows/android.yml` | push and pull request to `master`, tags `v*`, manual | Checks the docs, runs the unit tests, measures coverage, builds the debug APK and the minified release (R8), publishes a release on a tag | Yes (the check is called "Build & Test Android APK") |
 | **Android Lint** | `.github/workflows/lint.yml` | push and pull request to `master`, manual | Runs Android Lint on the app. Lint errors fail the check, warnings do not | Yes, once you make it a required check |
 | **Instrumented Tests** | `.github/workflows/instrumented.yml` | push and pull request that change `data/**`, `domain/**` or the Gradle files, manual | Runs `data/src/androidTest` (real Keystore, real SQLCipher, the real migration) on an API 34 emulator | Not meant to: it is path-filtered, so do not make it a required check |
 | **OpenSpec** | `.github/workflows/specs.yml` | push and pull request that change `openspec/**`, manual | Validates all specs and open changes in strict mode | Yes, once you make it a required check |
@@ -25,8 +25,9 @@ The main workflow. In order:
 4. **Code statistics and coverage summary** runs `scripts/job-summary.sh`, which writes a lines-of-code table (cloc) and the line coverage per module to the run summary page.
 5. **Upload coverage reports** attaches the HTML and XML reports to the run as the `coverage-reports` artifact (kept 14 days).
 6. **Build Debug APK** runs `gradlew assembleDebug` (through `scripts/gradle-retry.sh`).
-7. On a normal run the APK is uploaded as the `health-journal-debug-apk` artifact, so you can install a build of any pull request.
-8. On a **tag** `vX.Y.Z` the APK is renamed, the release notes are taken from `CHANGELOG.md` and a GitHub Release is published ([Releases](releases.md)).
+7. **Build release (R8 check)** runs `gradlew assembleRelease`. The release build is minified with R8 and is not uploaded; the step only makes sure that it still builds, so a missing keep rule or a removed class breaks the pull request and not the next release. It does not run the app: R8 problems that only show at run time (reflection, native code) are found by installing a release build on an emulator, see [Releases](releases.md).
+8. On a normal run the APK is uploaded as the `health-journal-debug-apk` artifact, so you can install a build of any pull request.
+9. On a **tag** `vX.Y.Z` the APK is renamed, the release notes are taken from `CHANGELOG.md` and a GitHub Release is published ([Releases](releases.md)).
 
 ### Retry on download errors
 
@@ -52,7 +53,7 @@ Results are under **Security, Code scanning** in the repository. A pull request 
 
 Every Monday Dependabot looks for newer versions of two things and opens grouped pull requests:
 
-- **Gradle dependencies**, in four groups so that tied libraries move together: Kotlin, KSP, Compose and Room; Hilt (`com.google.dagger*`, bumped on its own because it is tied to the Android Gradle plugin); the other AndroidX libraries; and the test libraries. Major version bumps are ignored on purpose: they are reviewed and done by hand. A few releases that need compileSdk 37 or a newer Android Gradle plugin (`androidx.core` 1.19 and later, vico 3.3 and later, and Hilt 2.59 and later, which needs AGP 9) are ignored too, until that upgrade is done; the rules are marked in `.github/dependabot.yml`.
+- **Gradle dependencies**, in four groups so that tied libraries move together: Kotlin, KSP, Compose and Room; Hilt (`com.google.dagger*`, bumped on its own because it is tied to the Android Gradle plugin); the other AndroidX libraries; and the test libraries. Major version bumps are ignored on purpose: they are reviewed and done by hand. Kotlin 2.5 and later is ignored too, because the CodeQL check (Analyze Kotlin) does not support it yet; the rule is marked in `.github/dependabot.yml` and is removed when CodeQL supports Kotlin 2.5.
 - **GitHub Actions** used by the workflows, in one group. The workflows pin an action to a major version tag.
 
 Commit messages start with `chore(deps)` or `chore(ci)`.

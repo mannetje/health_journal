@@ -64,6 +64,11 @@ jobs:
       - name: Build Debug APK
         run: bash scripts/gradle-retry.sh assembleDebug
 
+      # The release build is minified with R8. Build it on every run so that a missing keep rule
+      # or a removed class fails the pull request. The unsigned APK is not uploaded.
+      - name: Build release (R8 check)
+        run: bash scripts/gradle-retry.sh assembleRelease
+
       - name: Rename APK with version tag
         if: startsWith(github.ref, 'refs/tags/v')
         run: |

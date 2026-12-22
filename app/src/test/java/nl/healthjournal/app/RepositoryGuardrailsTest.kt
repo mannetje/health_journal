@@ -120,7 +120,9 @@ class RepositoryGuardrailsTest {
         assertEquals("the release attaches two files", 2, uploaded.size)
         assertTrue(uploaded[0], uploaded[0].endsWith("-debug.apk"))
         assertTrue(uploaded[1], uploaded[1].endsWith("-debug.apk.sha256"))
-        assertFalse("no app bundle is built or published", Regex("""bundleRelease|assembleRelease|\.aab""").containsMatchIn(workflow))
+        // assembleRelease is allowed: CI builds the minified release only to check that R8 still works.
+        // It is never uploaded, which the two assertions above guarantee.
+        assertFalse("no app bundle is built or published", Regex("""bundleRelease|\.aab""").containsMatchIn(workflow))
     }
 
     @Test
