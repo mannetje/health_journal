@@ -32,6 +32,7 @@ Health Journal is an offline-first Android app for logging weight, blood pressur
 | 14 | [Adaptive layouts](adaptive-layouts.md) | see when the bottom bar becomes a navigation rail, the content width cap, and how to test other window sizes |
 | 15 | [iOS port & greenfield guide](ios-port-and-greenfield.md) | architectural guide for an iPhone port (Native Swift/SwiftUI vs .NET MAUI / KMP), Linux CI/CD, UI/UX systems review and greenfield Android redesign |
 | 16 | [FHIR-based export](fhir-based-export.md) | see the FHIR-based export format, offset rules, target Nictiz zib profiles and privacy rules |
+| 17 | [FHIR-based import](fhir-based-import.md) | see the FHIR-based import rules, size limits, duplicate matching, preview and merge behaviour |
 
 How-to guides for common changes:
 

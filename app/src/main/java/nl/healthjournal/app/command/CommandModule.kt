@@ -22,10 +22,18 @@ import nl.healthjournal.domain.shared.command.Dispatcher
 import nl.healthjournal.domain.shared.command.EntryGateway
 import nl.healthjournal.domain.shared.command.ExportCsvHandler
 import nl.healthjournal.domain.shared.command.ExportCsvQuery
+import nl.healthjournal.domain.metrics.command.ApplyFhirImportCommand
+import nl.healthjournal.domain.metrics.command.ApplyFhirImportHandler
 import nl.healthjournal.domain.metrics.command.GetFhirExportDataHandler
 import nl.healthjournal.domain.metrics.command.GetFhirExportDataQuery
+import nl.healthjournal.domain.metrics.command.PreviewFhirImportHandler
+import nl.healthjournal.domain.metrics.command.PreviewFhirImportQuery
+import nl.healthjournal.domain.metrics.usecase.ApplyFhirImportUseCase
 import nl.healthjournal.domain.metrics.usecase.GetFhirExportDataUseCase
+import nl.healthjournal.domain.metrics.usecase.PreviewFhirImportUseCase
+import nl.healthjournal.domain.metrics.port.FhirBundleParserPort
 import nl.healthjournal.domain.metrics.port.FhirExportSourcePort
+import nl.healthjournal.domain.metrics.port.FhirImportPort
 import nl.healthjournal.domain.shared.command.GetHistoryHandler
 import nl.healthjournal.domain.shared.command.GetHistoryQuery
 import nl.healthjournal.domain.shared.command.ImportCsvCommand
@@ -215,6 +223,17 @@ object CommandModule {
     @Provides @IntoMap @ClassKey(GetFhirExportDataQuery::class)
     fun getFhirExportData(source: FhirExportSourcePort): QueryHandler<*, *> =
         GetFhirExportDataHandler(GetFhirExportDataUseCase(source))
+
+    @Provides @IntoMap @ClassKey(PreviewFhirImportQuery::class)
+    fun previewFhirImport(
+        parser: FhirBundleParserPort,
+        importPort: FhirImportPort
+    ): QueryHandler<*, *> =
+        PreviewFhirImportHandler(PreviewFhirImportUseCase(parser, importPort))
+
+    @Provides @IntoMap @ClassKey(ApplyFhirImportCommand::class)
+    fun applyFhirImport(importPort: FhirImportPort): CommandHandler<*, *> =
+        ApplyFhirImportHandler(ApplyFhirImportUseCase(importPort))
 
     @Provides @IntoMap @ClassKey(ImportCsvCommand::class)
     fun importCsv(import: DataImportPort, migraine: MigraineImportPort): CommandHandler<*, *> =

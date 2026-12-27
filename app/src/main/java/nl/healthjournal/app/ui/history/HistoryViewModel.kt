@@ -54,11 +54,21 @@ import nl.healthjournal.domain.migraine.model.MigraineEntry
 import nl.healthjournal.domain.profile.model.Profile
 import nl.healthjournal.domain.shared.model.ImportResult
 import nl.healthjournal.domain.profile.command.GetActiveProfileQuery
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.math.BigDecimal
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
+import nl.healthjournal.domain.metrics.command.ApplyFhirImportCommand
 import nl.healthjournal.domain.metrics.command.ObserveFluidLimitsQuery
+import nl.healthjournal.domain.metrics.command.PreviewFhirImportQuery
 import nl.healthjournal.domain.metrics.command.UpdateFluidIntakeCommand
+import nl.healthjournal.domain.metrics.model.FhirConstants
+import nl.healthjournal.domain.metrics.model.FhirImportError
+import nl.healthjournal.domain.metrics.model.FhirImportPlan
+import nl.healthjournal.domain.metrics.model.FhirImportPreviewOutcome
 import nl.healthjournal.domain.metrics.model.FluidDrink
 import nl.healthjournal.domain.metrics.model.FluidIntakeEntry
 import nl.healthjournal.domain.metrics.model.FluidLimits
@@ -114,6 +124,7 @@ data class HistoryUiState(
     val isLoading: Boolean = false,
     val exportedCsvContent: String? = null,
     val importResult: ImportResult? = null,
+    val fhirImportPlan: FhirImportPlan? = null,
     val errorMessage: UiText? = null,
     val infoMessage: UiText? = null,
     val editing: DialogEntryRef? = null,
@@ -323,6 +334,119 @@ class HistoryViewModel(
                 }
             }
         }
+    }
+
+    fun previewFhirImport(
+        uri: Uri,
+        openInputStream: (Uri) -> InputStream?,
+        getFileSize: (Uri) -> Long?
+    ) {
+        val profile = _uiState.value.activeProfile ?: return
+        viewModelScope.launch {
+            val declaredSize = withContext(Dispatchers.IO) { getFileSize(uri) }
+            if (declaredSize != null && declaredSize > FhirConstants.MAX_IMPORT_BYTES) {
+                _uiState.value = _uiState.value.copy(
+                    errorMessage = UiText.Res(R.string.history_import_fhir_err_too_large)
+                )
+                return@launch
+            }
+
+            val jsonText = withContext(Dispatchers.IO) {
+                try {
+                    openInputStream(uri)?.use { stream ->
+                        readBoundedUtf8(stream, FhirConstants.MAX_IMPORT_BYTES)
+                    }
+                } catch (_: IOException) {
+                    null
+                }
+            }
+
+            if (jsonText == null) {
+                _uiState.value = _uiState.value.copy(
+                    errorMessage = UiText.Res(R.string.history_import_fhir_err_unreadable)
+                )
+                return@launch
+            }
+            if (jsonText === TOO_LARGE_SENTINEL) {
+                _uiState.value = _uiState.value.copy(
+                    errorMessage = UiText.Res(R.string.history_import_fhir_err_too_large)
+                )
+                return@launch
+            }
+
+            when (val result = dispatcher.query(PreviewFhirImportQuery(profile.id, jsonText))) {
+                is DomainResult.Success -> when (val outcome = result.value) {
+                    is FhirImportPreviewOutcome.Ready -> {
+                        _uiState.value = _uiState.value.copy(fhirImportPlan = outcome.plan)
+                    }
+                    is FhirImportPreviewOutcome.Failure -> {
+                        _uiState.value = _uiState.value.copy(errorMessage = outcome.error.toUiText())
+                    }
+                }
+                is DomainResult.Failure -> {
+                    _uiState.value = _uiState.value.copy(
+                        errorMessage = UiText.Res(R.string.history_import_fhir_err_unreadable)
+                    )
+                }
+            }
+        }
+    }
+
+    fun confirmFhirImport() {
+        val profile = _uiState.value.activeProfile ?: return
+        val plan = _uiState.value.fhirImportPlan ?: return
+        _uiState.value = _uiState.value.copy(fhirImportPlan = null)
+        viewModelScope.launch {
+            when (val result = dispatcher.dispatch(ApplyFhirImportCommand(profile.id, plan))) {
+                is DomainResult.Success -> {
+                    val res = result.value
+                    _uiState.value = _uiState.value.copy(
+                        infoMessage = UiText.Plural(
+                            R.plurals.history_import_fhir_result,
+                            res.added,
+                            res.added,
+                            res.skipped
+                        )
+                    )
+                    loadHistory()
+                }
+                is DomainResult.Failure -> {
+                    _uiState.value = _uiState.value.copy(
+                        errorMessage = UiText.Res(R.string.history_import_fhir_err_unreadable)
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissFhirImportPreview() {
+        _uiState.value = _uiState.value.copy(fhirImportPlan = null)
+    }
+
+    private fun readBoundedUtf8(stream: InputStream, maxBytes: Long): String {
+        val buffer = ByteArray(8192)
+        val out = ByteArrayOutputStream()
+        var total = 0L
+        while (true) {
+            val read = stream.read(buffer)
+            if (read <= 0) break
+            total += read
+            if (total > maxBytes) return TOO_LARGE_SENTINEL
+            out.write(buffer, 0, read)
+        }
+        return out.toString(Charsets.UTF_8.name())
+    }
+
+    private fun FhirImportError.toUiText(): UiText = when (this) {
+        FhirImportError.NO_READINGS_FOUND -> UiText.Res(R.string.history_import_fhir_err_no_readings)
+        FhirImportError.CANNOT_BE_READ -> UiText.Res(R.string.history_import_fhir_err_unreadable)
+        FhirImportError.TOO_LARGE -> UiText.Res(R.string.history_import_fhir_err_too_large)
+        FhirImportError.TOO_MANY_ENTRIES -> UiText.Res(R.string.history_import_fhir_err_too_many)
+        FhirImportError.UNKNOWN_OWN_VERSION -> UiText.Res(R.string.history_import_fhir_err_unknown_version)
+    }
+
+    companion object {
+        private val TOO_LARGE_SENTINEL = String()
     }
 
     fun importCsv(metricType: String, csvContent: String) {

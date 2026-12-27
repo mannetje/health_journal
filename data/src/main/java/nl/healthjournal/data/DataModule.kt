@@ -83,6 +83,12 @@ class DataModule(context: Context) {
     val fhirExportSourcePort: nl.healthjournal.domain.metrics.port.FhirExportSourcePort =
         nl.healthjournal.data.fhir.RoomFhirExportSourceAdapter(weightRepository, bloodPressureRepository, profileRepository)
 
+    val fhirBundleParserPort: nl.healthjournal.domain.metrics.port.FhirBundleParserPort =
+        nl.healthjournal.data.fhir.FhirBasedBundleReader
+
+    val fhirImportPort: nl.healthjournal.domain.metrics.port.FhirImportPort =
+        nl.healthjournal.data.fhir.RoomFhirImportAdapter(database, weightRepository, bloodPressureRepository)
+
     val backupSnapshotPort: BackupSnapshotPort = RoomBackupSnapshot(database)
 
     val backupCodec: BackupCodecPort = HjBackupCodec(BackupContainer(Argon2KeyDerivation()))

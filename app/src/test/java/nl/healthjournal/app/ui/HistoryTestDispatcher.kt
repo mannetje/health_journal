@@ -87,15 +87,45 @@ internal fun historyDispatcher(
         UpdateFluidIntakeCommand::class.java to UpdateFluidIntakeHandler(health),
         DeleteEntryCommand::class.java to DeleteEntryHandler(PortEntryGateway(health, health, health, health, health, health, migraines, health)),
         EndMigraineCommand::class.java to EndMigraineHandler(migraines, clock),
-        ImportCsvCommand::class.java to ImportCsvHandler(import, migraineImport)
+        ImportCsvCommand::class.java to ImportCsvHandler(import, migraineImport),
+        nl.healthjournal.domain.metrics.command.ApplyFhirImportCommand::class.java to
+            nl.healthjournal.domain.metrics.command.ApplyFhirImportHandler(
+                nl.healthjournal.domain.metrics.usecase.ApplyFhirImportUseCase(testFhirImportPort(health))
+            )
     ),
     queries = mapOf<Class<*>, QueryHandler<*, *>>(
         GetActiveProfileQuery::class.java to GetActiveProfileHandler(profiles),
         GetHistoryQuery::class.java to GetHistoryHandler(health.healthHistoryUseCase(), migraines),
         ExportCsvQuery::class.java to ExportCsvHandler(export, migraineExport),
-        GetFhirExportDataQuery::class.java to GetFhirExportDataHandler(GetFhirExportDataUseCase(RoomFhirExportSourceAdapter(health, health, profiles)))
+        GetFhirExportDataQuery::class.java to GetFhirExportDataHandler(GetFhirExportDataUseCase(RoomFhirExportSourceAdapter(health, health, profiles))),
+        nl.healthjournal.domain.metrics.command.PreviewFhirImportQuery::class.java to
+            nl.healthjournal.domain.metrics.command.PreviewFhirImportHandler(
+                nl.healthjournal.domain.metrics.usecase.PreviewFhirImportUseCase(
+                    nl.healthjournal.data.fhir.FhirBasedBundleReader,
+                    testFhirImportPort(health)
+                )
+            )
     ),
     observers = mapOf<Class<*>, ObserveQueryHandler<*, *>>(
         ObserveFluidLimitsQuery::class.java to ObserveFluidLimitsHandler(health)
     )
 )
+
+private fun testFhirImportPort(
+    health: FakeHealthLogRepository
+): nl.healthjournal.domain.metrics.port.FhirImportPort = object : nl.healthjournal.domain.metrics.port.FhirImportPort {
+    override suspend fun getExistingWeights(profileId: nl.healthjournal.domain.shared.model.ProfileId) =
+        health.getWeightHistory(profileId)
+
+    override suspend fun getExistingBloodPressures(profileId: nl.healthjournal.domain.shared.model.ProfileId) =
+        health.getBloodPressureHistory(profileId)
+
+    override suspend fun importEntries(
+        profileId: nl.healthjournal.domain.shared.model.ProfileId,
+        weights: List<nl.healthjournal.domain.metrics.model.WeightEntry>,
+        bloodPressures: List<nl.healthjournal.domain.metrics.model.BloodPressureEntry>
+    ) {
+        weights.forEach { health.saveWeight(it) }
+        bloodPressures.forEach { health.saveBloodPressure(it) }
+    }
+}

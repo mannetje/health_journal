@@ -35,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.annotation.StringRes
@@ -126,6 +127,20 @@ private fun HistoryList(
                     context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"
                 }.getOrDefault("unknown"),
                 openOutputStream = { u -> context.contentResolver.openOutputStream(u) }
+            )
+        }
+    }
+    val fhirOpenLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            showImportDialog = false
+            viewModel.previewFhirImport(
+                uri = uri,
+                openInputStream = { u -> context.contentResolver.openInputStream(u) },
+                getFileSize = { u ->
+                    runCatching {
+                        context.contentResolver.openAssetFileDescriptor(u, "r")?.use { it.length }
+                    }.getOrNull()?.takeIf { it >= 0L }
+                }
             )
         }
     }
@@ -792,6 +807,13 @@ private fun HistoryList(
                             .fillMaxWidth()
                             .height(140.dp)
                     )
+                    HorizontalDivider()
+                    Button(
+                        onClick = { fhirOpenLauncher.launch(arrayOf("application/json", "*/*")) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.history_import_fhir_button))
+                    }
                 }
             },
             confirmButton = {
@@ -805,6 +827,104 @@ private fun HistoryList(
             },
             dismissButton = {
                 TextButton(onClick = { showImportDialog = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+
+    // FHIR-based import preview dialog
+    state.fhirImportPlan?.let { plan ->
+        val preview = plan.preview
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissFhirImportPreview() },
+            title = { Text(stringResource(R.string.history_import_fhir_preview_title)) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        stringResource(
+                            R.string.history_import_fhir_counts,
+                            stringResource(R.string.history_import_fhir_metric_weight),
+                            preview.weight.newCount,
+                            preview.weight.existingCount,
+                            preview.weight.skippedCount
+                        ),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        stringResource(
+                            R.string.history_import_fhir_counts,
+                            stringResource(R.string.history_import_fhir_metric_bp),
+                            preview.bloodPressure.newCount,
+                            preview.bloodPressure.existingCount,
+                            preview.bloodPressure.skippedCount
+                        ),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        stringResource(
+                            R.string.history_import_fhir_counts,
+                            stringResource(R.string.history_import_fhir_metric_pulse),
+                            preview.pulse.newCount,
+                            preview.pulse.existingCount,
+                            preview.pulse.skippedCount
+                        ),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    if (preview.skipReasons.isNotEmpty()) {
+                        HorizontalDivider()
+                        preview.skipReasons.forEach { (reason, count) ->
+                            val label = when (reason) {
+                                nl.healthjournal.domain.metrics.model.FhirImportSkipReason.UNKNOWN_UNIT ->
+                                    stringResource(R.string.history_import_fhir_reason_unknown_unit)
+                                nl.healthjournal.domain.metrics.model.FhirImportSkipReason.VALUE_OUT_OF_RANGE ->
+                                    stringResource(R.string.history_import_fhir_reason_out_of_range)
+                                nl.healthjournal.domain.metrics.model.FhirImportSkipReason.UNUSABLE_OBSERVATION ->
+                                    stringResource(R.string.history_import_fhir_reason_unusable)
+                                nl.healthjournal.domain.metrics.model.FhirImportSkipReason.PULSE_WITHOUT_BLOOD_PRESSURE ->
+                                    stringResource(R.string.history_import_fhir_reason_pulse_without_bp)
+                                nl.healthjournal.domain.metrics.model.FhirImportSkipReason.MISSING_INFORMATION ->
+                                    stringResource(R.string.history_import_fhir_reason_missing)
+                            }
+                            Text(
+                                text = "$label: $count",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    if (preview.totalNew == 0) {
+                        Text(
+                            text = stringResource(R.string.history_import_fhir_nothing_new),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    HorizontalDivider()
+                    Text(
+                        text = stringResource(R.string.history_import_fhir_notice),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                if (preview.totalNew > 0) {
+                    Button(onClick = { viewModel.confirmFhirImport() }) {
+                        Text(
+                            pluralStringResource(
+                                R.plurals.history_import_fhir_confirm,
+                                preview.totalNew,
+                                preview.totalNew
+                            )
+                        )
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissFhirImportPreview() }) {
                     Text(stringResource(R.string.common_cancel))
                 }
             }

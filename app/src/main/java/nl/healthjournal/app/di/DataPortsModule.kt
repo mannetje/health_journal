@@ -71,6 +71,12 @@ object DataPortsModule {
     fun fhirExportSource(data: DataModule): nl.healthjournal.domain.metrics.port.FhirExportSourcePort = data.fhirExportSourcePort
 
     @Provides
+    fun fhirBundleParser(data: DataModule): nl.healthjournal.domain.metrics.port.FhirBundleParserPort = data.fhirBundleParserPort
+
+    @Provides
+    fun fhirImport(data: DataModule): nl.healthjournal.domain.metrics.port.FhirImportPort = data.fhirImportPort
+
+    @Provides
     fun dataImport(data: DataModule): DataImportPort = data.dataImportPort
 
     @Provides

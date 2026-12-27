@@ -1004,4 +1004,32 @@
     <string name="fluid_calendar_day_description">%1$s, %2$d ml</string>
     <string name="history_export_fluid">Vocht-CSV exporteren</string>
     <string name="history_import_type_fluid">Vocht</string>
+
+    <!-- FHIR-based import -->
+    <string name="history_import_fhir_button">Importeren (op FHIR gebaseerd)</string>
+    <string name="history_import_fhir_preview_title">Controleer voor het importeren</string>
+    <string name="history_import_fhir_counts">%1$s: %2$d nieuw, %3$d al in de app, %4$d overgeslagen</string>
+    <string name="history_import_fhir_metric_weight">Gewicht</string>
+    <string name="history_import_fhir_metric_bp">Bloeddruk</string>
+    <string name="history_import_fhir_metric_pulse">Pols</string>
+    <string name="history_import_fhir_reason_unknown_unit">Eenheid onbekend</string>
+    <string name="history_import_fhir_reason_out_of_range">Waarde buiten het bereik</string>
+    <string name="history_import_fhir_reason_unusable">Geen meting die de app kan gebruiken</string>
+    <string name="history_import_fhir_reason_pulse_without_bp">Pols zonder bloeddruk</string>
+    <string name="history_import_fhir_reason_missing">Informatie ontbreekt</string>
+    <string name="history_import_fhir_notice">Dit bestand wordt gelezen zoals het is. Jij bent verantwoordelijk voor de gegevens die je importeert. De makers van de app zijn niet verantwoordelijk voor de gegevens of voor hoe het bestand is gemaakt.</string>
+    <string name="history_import_fhir_nothing_new">Er is niets nieuws om te importeren.</string>
+    <string name="history_import_fhir_err_no_readings">Geen metingen gevonden in dit bestand.</string>
+    <string name="history_import_fhir_err_unreadable">Dit bestand kan niet worden gelezen.</string>
+    <string name="history_import_fhir_err_too_large">Dit bestand is te groot om te importeren.</string>
+    <string name="history_import_fhir_err_too_many">Dit bestand bevat te veel metingen om te importeren.</string>
+    <string name="history_import_fhir_err_unknown_version">Dit bestand is gemaakt met een versie van de app die deze versie niet kan lezen.</string>
+    <plurals name="history_import_fhir_confirm">
+        <item quantity="one">%1$d meting importeren</item>
+        <item quantity="other">%1$d metingen importeren</item>
+    </plurals>
+    <plurals name="history_import_fhir_result">
+        <item quantity="one">%1$d toegevoegd, %2$d overgeslagen</item>
+        <item quantity="other">%1$d toegevoegd, %2$d overgeslagen</item>
+    </plurals>
 </resources>
