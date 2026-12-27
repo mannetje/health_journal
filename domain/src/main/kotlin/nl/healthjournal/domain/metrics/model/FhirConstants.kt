@@ -49,6 +49,13 @@ object FhirConstants {
 
     /** Units of measure */
     const val UNIT_KG = "kg"
+    const val UNIT_G = "g"
     const val UNIT_MMHG = "mm[Hg]"
     const val UNIT_PER_MIN = "/min"
+
+    /** Import limits and source recognition */
+    const val MAX_IMPORT_BYTES = 20L * 1024 * 1024
+    const val MAX_IMPORT_ENTRIES = 100_000
+    const val SOURCE_APP_PREFIX = "urn:health-journal:app:"
+    val KNOWN_PACKAGE_VERSIONS = setOf(PACKAGE_VERSION)
 }

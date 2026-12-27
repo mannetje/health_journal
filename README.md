@@ -84,6 +84,7 @@ Questions about your values go to your doctor or pharmacist. The rules behind th
 - **Encrypted Backup:** One passphrase-protected `.hjbackup` file (Argon2id, AES-256-GCM) with all profiles, entries, migraines and medication. Restore on any device, merging without overwriting, or after a lost key. The [file format](docs/backup-format/README.md) is published, so the data can be recovered [without the app](docs/backup-format/recover-your-data.md).
 - **Complete Data Portability:** Standardized UTF-8 CSV import and export for all health metrics, medications, and comments (unencrypted, with a warning). Supports auto-detecting Libra CSV files. *([spec](openspec/specs/data-export/spec.md))*
 - **FHIR-based export:** Export weight, blood pressure and pulse as a JSON file based on FHIR® and the Dutch zib (Zorginformatiebouwstenen). Not intended for clinical use; use it at your own risk. Birth date and sex are opt-in; no name or national identifier is included by default. *([dev doc](docs/dev/fhir-based-export.md))*
+- **FHIR-based import:** Import weight, blood pressure and pulse from a JSON FHIR `Bundle` (based on FHIR), with a count preview before saving and merge-without-overwrite rules. Files are read as they are at your own risk. *([dev doc](docs/dev/fhir-based-import.md))*
 
   > HL7, FHIR and the FHIR [FLAME DESIGN] are the registered trademarks of Health Level Seven International and their use does not constitute endorsement by HL7.
 

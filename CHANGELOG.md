@@ -9,6 +9,7 @@ All notable changes to Health Journal. Format follows [Keep a Changelog](https:/
 
 ### Added
 - **Export based on FHIR:** The History export dialog now has a section to export weight, blood pressure and pulse as a FHIR R4 JSON Bundle (based on FHIR and the Dutch zib). The file is saved to any location you pick on your device. No name or national identifier is included by default; date of birth and sex can be added with an opt-in checkbox. The file is not for clinical use; use it at your own risk. HL7, FHIR and the FHIR [FLAME DESIGN] are the registered trademarks of Health Level Seven International and their use does not constitute endorsement by HL7.
+- **Import based on FHIR:** The History import dialog now has an **Import (based on FHIR)** option to read weight, blood pressure and pulse from a JSON FHIR Bundle. It previews new, existing and skipped counts (with reasons) before importing, and merges new entries without overwriting existing ones. Files are read as they are at your own risk.
 
 ## [1.7.7] - 2026-11-23
 

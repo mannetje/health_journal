@@ -37,7 +37,25 @@ class FhirExportStringsScanTest {
         "history_export_fhir_range_selected",
         "history_export_fhir_opt_in_birth_date",
         "history_export_fhir_opt_in_sex",
-        "history_msg_export_fhir_done"
+        "history_msg_export_fhir_done",
+        "history_import_fhir_button",
+        "history_import_fhir_preview_title",
+        "history_import_fhir_counts",
+        "history_import_fhir_metric_weight",
+        "history_import_fhir_metric_bp",
+        "history_import_fhir_metric_pulse",
+        "history_import_fhir_reason_unknown_unit",
+        "history_import_fhir_reason_out_of_range",
+        "history_import_fhir_reason_unusable",
+        "history_import_fhir_reason_pulse_without_bp",
+        "history_import_fhir_reason_missing",
+        "history_import_fhir_notice",
+        "history_import_fhir_nothing_new",
+        "history_import_fhir_err_no_readings",
+        "history_import_fhir_err_unreadable",
+        "history_import_fhir_err_too_large",
+        "history_import_fhir_err_too_many",
+        "history_import_fhir_err_unknown_version"
     )
 
     @Test
