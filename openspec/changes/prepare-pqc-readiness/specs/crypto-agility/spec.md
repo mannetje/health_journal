@@ -28,7 +28,7 @@ The system SHALL resolve cryptographic algorithms through an explicit registry o
 - **THEN** the system SHALL refuse to process the artifact and report that a newer app version or supported environment is required
 
 ### Requirement: Domain-isolated cryptographic abstractions
-The `:domain` module SHALL define pure-Kotlin ports and metadata models for cryptographic agility (such as key derivation, key encapsulation/establishment, and signature verification) without importing Android framework, Keystore, SQLCipher, or Bouncy Castle types, and `:data` SHALL provide the concrete adapters.
+The `:domain` module SHALL define pure-Kotlin ports and metadata models for cryptographic agility—specifically `SymmetricAeadCipher`, `PasswordKdf` (extending/aligning with `BackupKeyDerivationPort`), and `KeyEncapsulationMechanism` (plus signature verification when needed)—using explicit `kdf_alg`, `aead_alg`, and `kem_alg` identifiers without importing Android framework, Keystore, SQLCipher, or Bouncy Castle types, and `:data` SHALL provide the concrete adapters.
 
 #### Scenario: Future PQC algorithm adoption without domain or UI changes
 - **WHEN** a NIST-standardised PQC algorithm (such as ML-KEM-768 or ML-DSA-65) is added to a `:data` adapter

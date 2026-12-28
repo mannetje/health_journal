@@ -18,7 +18,7 @@ The system SHALL persist versioned metadata alongside the wrapped database passp
 - **THEN** all temporary, staged, or versioned key files in `no_backup/` and database sidecars SHALL remain excluded by `data_extraction_rules.xml` and `backup_rules.xml`
 
 ### Requirement: Fail-closed database encryption without silent plaintext fallback
-The system SHALL fail closed if SQLCipher cannot be loaded or if plain-to-encrypted migration fails, SHALL NOT silently fall back to opening or writing an unencrypted plaintext database (`notEncrypted()`), and SHALL retain broad `ProviderException` fallback from StrongBox to TEE when generating Keystore wrapping keys on API 28+.
+The system SHALL initialize the encrypted database lazily off the main thread, SHALL expose encryption status via a `StateFlow`, SHALL fail closed if SQLCipher cannot be loaded or if plain-to-encrypted migration fails, SHALL NOT silently fall back to opening or writing an unencrypted plaintext database (`notEncrypted()`), and SHALL retain broad `ProviderException` fallback from StrongBox to TEE when generating Keystore wrapping keys on API 28+.
 
 #### Scenario: SQLCipher unavailable or migration fails
 - **WHEN** the native SQLCipher library fails to load or `PlainToEncryptedMigration` fails

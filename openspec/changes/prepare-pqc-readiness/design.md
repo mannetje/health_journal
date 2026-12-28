@@ -3,9 +3,9 @@
 Health Journal is an offline-first Android application (`minSdk` 26, `targetSdk` 35, `compileSdk` 37) structured into three hexagonal modules ([ADR 0002](../../../docs/adr/0002-hexagonal-architecture.md)):
 - `:domain`: Pure Kotlin business logic, commands/queries ([ADR 0036](../../../docs/adr/0036-application-boundary-commands-and-queries.md)), and secondary ports—zero Android or third-party framework dependencies.
 - `:data`: Room v9 persistence (`HealthJournalDatabase`), SQLCipher encryption (`net.zetetic:sqlcipher-android:4.22.0`), Android Keystore key wrapping (`DatabaseKeyProvider`), atomic plain-to-encrypted migration (`PlainToEncryptedMigration`), and `.hjbackup` portable encrypted backup (`BackupContainer`, `Argon2KeyDerivation` via `org.bouncycastle:bcprov-jdk18on:1.87`).
-- `:app`: Jetpack Compose UI, ViewModels, `BiometricPrompt` app lock (`androidx.biometric:1.4.0`), and currently Hilt DI (`DataPortsModule` per [ADR 0035](../../../docs/adr/0035-hilt-for-dependency-injection.md)), which this proposal aligns back to manual `AppContainer` DI in `HealthJournalApp` per [ADR 0003](../../../docs/adr/0003-dependency-minimization.md), with off-main-thread `HealthJournalDatabase` bootstrap and process-scoped `AppLockManager`.
+- `:app`: Jetpack Compose UI, ViewModels, `BiometricPrompt` app lock (`androidx.biometric:1.4.0`), and Hilt DI composition root (`DataPortsModule` per [ADR 0035](../../../docs/adr/0035-hilt-for-dependency-injection.md)), keeping `:domain` and `:data` DI-free (`ArchitectureGuardrailsTest`), `AppLockManager` process-scoped, and `HealthJournalDatabase` initialized lazily off the main thread with status exposed via `StateFlow`.
 
-An audit of `docs/adr/` confirms that only ADR 0009 has been superseded (by ADR 0013); ADR 0003, ADR 0008, ADR 0023, ADR 0024, and ADR 0035 are currently in force (with ADR 0041 proposing to supersede ADR 0035 in favor of manual `AppContainer` DI).
+An audit of `docs/adr/` confirms that only ADR 0009 has been superseded (by ADR 0013); ADR 0003, ADR 0008, ADR 0023, ADR 0024, and ADR 0035 remain in force.
 
 Currently:
 1. `DatabaseKeyProvider` wraps a random 256-bit SQLCipher passphrase using an Android Keystore AES-256-GCM key (`health_journal_db_key`, StrongBox on API 28+ with TEE fallback) and stores `db_key.iv` and `db_key.enc` in `noBackupFilesDir`, without a versioned metadata header or key-rotation flow.
@@ -49,9 +49,9 @@ Health Journal classifies cryptographic primitives strictly by their mathematica
 
 ### 2. Cryptographic Agility Architecture (`:domain` & `:data`)
 - **Where it lives**:
-  - `:domain` (`nl.healthjournal.domain.crypto` or `domain.backup` extensions): Pure Kotlin value types for explicit algorithm identifiers (`CipherAlgorithmId`, `KdfAlgorithmId`, `KeyWrapAlgorithmId`, `KemAlgorithmId`, `SignatureAlgorithmId`), versioned cryptographic metadata, and narrow ports (`BackupKeyDerivationPort` already exists; future `KeyEncapsulationPort` and `SignatureVerificationPort` are defined only when a concrete use case ships).
+  - `:domain` (`nl.healthjournal.domain.crypto` or `domain.backup` extensions): Pure Kotlin value types for explicit algorithm identifiers (`kdf_alg`, `aead_alg`, `kem_alg`, `CipherAlgorithmId`, `KdfAlgorithmId`, `KeyWrapAlgorithmId`, `KemAlgorithmId`, `SignatureAlgorithmId`), versioned cryptographic metadata, and narrow ports (`SymmetricAeadCipher`, `PasswordKdf` aligning with `BackupKeyDerivationPort`, and `KeyEncapsulationMechanism` / signature verification when a concrete use case ships).
   - `:data` (`nl.healthjournal.data.crypto` / `data.local` / `data.backup`): Explicit, fail-closed algorithm registries mapping versioned IDs to concrete JCA / Bouncy Castle / Keystore implementations.
-  - `:app`: Manual `AppContainer` wiring in `HealthJournalApp` (replacing Hilt `DataPortsModule` per ADR 0003), bootstrapping `HealthJournalDatabase` off the main thread and keeping `AppLockManager` process-scoped; ViewModels and UI remain completely unaware of algorithm choices.
+  - `:app`: Hilt wiring in `DataPortsModule` (ADR 0035) with off-main-thread DB bootstrap and `StateFlow` status; ViewModels and UI remain completely unaware of algorithm choices.
 - **Fail-closed contract**: Unknown format versions, unknown algorithm IDs, non-zero reserved fields, or out-of-bounds parameters throw typed domain/data exceptions immediately before key derivation or decryption. No silent fallback to weaker or legacy algorithms is permitted.
 - **Rejected alternative**: *Building a generic JCA-style `Provider` framework in `:domain`*. Rejected per ADR 0002/0003 as over-engineering without a concrete use case.
 
@@ -71,7 +71,7 @@ Health Journal classifies cryptographic primitives strictly by their mathematica
   - **Backup exclusion**: `data_extraction_rules.xml` and `backup_rules.xml` already exclude `<exclude domain="root" path="no_backup" />`, automatically protecting `db_key.meta` and any staged `.new`/`.prev` files.
 
 ### 4. Portable Backup Format Evolution (`.hjbackup`)
-- **Preserve v1 & atomic restore/verification**: `BackupContainer` v1 (28-byte header + 16-byte salt + 12-byte nonce = 56-byte AAD; KDF id `1` = Argon2id 1.3; Cipher id `1` = AES-256-GCM; Compression `0`/`1`) remains the default for passphrase-based backups and is 100% backward-compatible. Lost-key restoration uses `FreshDatabaseBackupSnapshot` (`data/backup/FreshDatabaseBackupSnapshot.kt`)—decrypting and validating the backup before `DatabaseRecovery.deleteUnreadableData(context)` runs—and backup creation reads back and verifies the written `.hjbackup` before reporting success.
+- **Preserve v1, atomic restore & non-truncating verified writes**: `BackupContainer` v1 (28-byte header + 16-byte salt + 12-byte nonce = 56-byte AAD; KDF id `1` = Argon2id 1.3; Cipher id `1` = AES-256-GCM; Compression `0`/`1`) remains the default for passphrase-based backups and is 100% backward-compatible. While the 8-character minimum passphrase is retained for v1 compatibility, UI copy should encourage stronger 12+ character / multi-word passphrases. Lost-key restoration in `FreshDatabaseBackupSnapshot` (`data/backup/FreshDatabaseBackupSnapshot.kt`) should decrypt and validate in memory, import and verify into a temporary database, and only then atomically swap and call `DatabaseRecovery.deleteUnreadableData(context)`. Backup creation writes via a temporary file/buffer and verifies read-back decryption before committing so a failed `write()` never truncates an existing backup file.
 - **Forward-compatible v2 extension path**: If asymmetric/recipient-keyed backups (e.g., recovery key or clinician export) are added in the future:
   - Increment `container version` to `2`.
   - Introduce a `KEM id` field in the v2 header (e.g., `0` = none/passphrase-only, `1` = `ML-KEM-768` (FIPS 203), `2` = `X25519+ML-KEM-768` hybrid) alongside an encapsulated ciphertext length and payload.
@@ -86,7 +86,7 @@ Health Journal classifies cryptographic primitives strictly by their mathematica
 - **Platform limitation**: Android Package Manager (`apksig` / APK Signature Scheme v2/v3/v4) across `minSdk` 26–35 does **not** currently support native ML-DSA (FIPS 204) or SLH-DSA (FIPS 205) APK signing. Claiming ML-DSA can drop-in replace `debug.keystore` today would break Android installation.
 - **Target strategy**:
   1. Keep `app/debug.keystore` exclusively for local debug builds per ADR 0008.
-  2. Remediate release signing by configuring `isDebuggable = false`, `isMinifyEnabled = true` (R8), and a private release `signingConfig` injected from protected CI secrets or a dedicated signing service (never committed to git).
+  2. Remediate release signing by configuring `isDebuggable = false` (mitigating ADB `run-as` data exposure), `isMinifyEnabled = true` (R8), and a private release `signingConfig` injected from protected CI secrets or a dedicated signing service, supporting Android APK Signature Scheme v3 controlled key rotation (`SigningCertificateLineage`).
   3. Isolate `contents: write` permissions in `.github/workflows/android.yml` into a dedicated release-publishing job separate from untrusted PR/build/test jobs, and publish SHA-384 checksums (`.sha384`) plus GitHub Artifact Attestations / SLSA provenance alongside F-Droid reproducible builds.
   4. Track Android platform / AOSP support for FIPS 204 ML-DSA APK signing before planning a PQC APK signature migration.
 
@@ -94,6 +94,7 @@ Health Journal classifies cryptographic primitives strictly by their mathematica
 - **`net.zetetic:sqlcipher-android:4.22.0`**: Native OpenSSL-based AES-256-CBC + HMAC-SHA512; 16 KB page-size aligned; no network code. Symmetric-only—not Shor-vulnerable. Monitor Zetetic releases for OpenSSL CVEs.
 - **`org.bouncycastle:bcprov-jdk18on:1.87`**: Pure Java, MIT-style license, no network code. Currently used *only* for `Argon2BytesGenerator`. While Bouncy Castle 1.8x includes NIST PQC implementations (ML-KEM, ML-DSA, SLH-DSA), enabling them in `:data` is deferred until a concrete feature requires them and must pass R8 shrinking (`assembleRelease` in `:app` has `isMinifyEnabled = true`), JVM test vectors, and Android API 26+ runtime checks.
 - **`androidx.biometric:1.4.0`**: UI/OS authentication gate only (`BiometricPrompt`); holds no cryptographic keys for DB encryption. Note: `gradle/libs.versions.toml` currently pins `1.4.0`; any pre-release `androidx.biometric` artifact (such as `1.4.0-alpha07`) must be flagged and replaced with a stable release before production distribution.
+- **Gradle & transitive tooling**: Enforce Gradle wrapper validation in CI, adopt `gradle/verification-metadata.xml` for dependency checksums, and audit transitive dependencies for unexpected cryptographic libraries.
 - **Emulator CI verification**: `.github/workflows/instrumented.yml` runs `:data:connectedDebugAndroidTest` on an Android emulator (API 34, x86_64 with KVM), exercising `DatabaseKeyProviderTest` and `SqlCipherDatabaseTest` against real Android Keystore and native SQLCipher.
 - **Governance**: All cryptographic dependencies remain gated by ADR 0003 and monitored via Dependabot (`.github/dependabot.yml`) and CodeQL (`.github/workflows/codeql.yml`).
 
@@ -104,9 +105,9 @@ Health Journal classifies cryptographic primitives strictly by their mathematica
 | **Harvest Now, Decrypt Later (HNDL) on `.hjbackup`** | Confidentiality | Long-term (Quantum) | Argon2id + AES-256-GCM (symmetric; not Shor-vulnerable). Future asymmetric backups will require FIPS 203 ML-KEM / hybrid. | Weak user passphrase remains vulnerable to offline classical/quantum guessing. |
 | **HNDL on local DB (`health_journal.db`)** | Confidentiality | Long-term (Quantum) | SQLCipher AES-256 + Keystore AES-256-GCM wrapping (symmetric). | Physical extraction of unlocked device or hardware TEE/StrongBox compromise. |
 | **Theft of encrypted backup** | Confidentiality | Immediate | Argon2id (64 MiB, 3 passes) + AES-256-GCM + NFKC normalization. | Dictionary/brute-force attack if user chooses a weak passphrase. |
-| **Device compromise (unlocked / rooted)** | Confidentiality / Integrity | Immediate | Opt-in App Lock (`BiometricPrompt`), `FLAG_SECURE`, non-exportable Keystore key. | Malware/root on an unlocked device can read in-memory data (documented limit in ADR 0023). |
-| **Keystore key loss / invalidation** | Availability | Immediate | `setUserAuthenticationRequired(false)`, `DatabaseKeyLostScreen` + `.hjbackup` restore, atomic key-rotation rollback. | Permanent data loss if user has no `.hjbackup` or CSV export. |
-| **Malicious or corrupted `.hjbackup`** | Availability / Integrity | Immediate | Strict pre-KDF header bounds (`MAX_MEMORY_KIB`, `MAX_WORK_KIB_PASSES`), AES-GCM AAD verification, gzip size cap (`256 MiB`), single-transaction merge. | Truncated/corrupted file is unreadable; no data corruption in DB. |
+| **Device compromise (unlocked / rooted / `run-as`)** | Confidentiality / Integrity | Immediate | Opt-in App Lock (`BiometricPrompt`), `FLAG_SECURE`, non-exportable Keystore key; `isDebuggable = false` on release builds closes ADB `run-as` data access. | Malware/root on an unlocked device can read in-memory data (documented limit in ADR 0023); debug-signed builds remain `debuggable`. |
+| **Keystore key loss / invalidation** | Availability / Migration & Recovery Risk | Immediate | `setUserAuthenticationRequired(false)`, `DatabaseKeyLostScreen` + atomic temp-DB `.hjbackup` restore (`FreshDatabaseBackupSnapshot`), atomic key-rotation rollback. | Permanent data loss if user has no `.hjbackup` or CSV export. |
+| **Malicious or corrupted `.hjbackup`** | Availability / Integrity / Migration & Recovery Risk | Immediate | Strict pre-KDF header bounds (`MAX_MEMORY_KIB`, `MAX_WORK_KIB_PASSES`), AES-GCM AAD verification, gzip size cap (`256 MiB`), single-transaction merge, non-truncating temp-file write + read-back verification. | Truncated/corrupted file is unreadable; no data corruption in DB. |
 | **Cryptographic downgrade attack** | Confidentiality / Integrity | Immediate & Long-term | Fail-closed algorithm registry; explicit versioned headers; AAD binds algorithm IDs; zero silent fallback. | None within supported versions; requires user to update app for newer formats. |
 | **Dependency compromise (SQLCipher / BC)** | Confidentiality / Integrity | Immediate | ADR 0003 minimization, Dependabot, CodeQL, `PrivacyChecksTest` forbidding `INTERNET` in merged manifests. | Supply-chain compromise in upstream artifacts (mitigated by pinning & review). |
 | **Release-signing compromise (`debug.keystore`)** | Authenticity | Immediate & Long-term | Public `debug.keystore` is explicitly documented for personal builds (ADR 0008); SHA-256 + F-Droid independent build + planned SLSA provenance. | Anyone can sign an update to the debug-signed APK; mitigated by migrating to private CI signing when trigger is met. |
@@ -125,24 +126,25 @@ Health Journal classifies cryptographic primitives strictly by their mathematica
 
 ## Open Questions
 
-- Should ADR 0023 (Database Encryption and App Lock) and ADR 0024 (Portable Encrypted Backup) be supplemented by a new dedicated ADR for Cryptographic Agility and PQC Readiness rather than retroactively editing accepted ADRs? *(Recommended: Yes—record a new ADR in the `adr` step that references ADR 0003, 0008, 0023, and 0024, and records the `AppContainer` supersession of ADR 0035.)*
+- Should ADR 0023 (Database Encryption and App Lock) and ADR 0024 (Portable Encrypted Backup) be supplemented by a new dedicated ADR for Cryptographic Agility and PQC Readiness rather than retroactively editing accepted ADRs? *(Recommended: Yes—record ADR 0041 referencing ADR 0003, 0008, 0023, 0024, and 0035.)*
 
 ## Section 10: Testing and Verification Acceptance Criteria
 
 Every implementation step must satisfy these testable acceptance criteria before archiving:
 
 1. **Existing functionality & backward compatibility**:
-   - Existing SQLCipher-encrypted databases (Room v9) remain readable without data loss.
+   - Existing SQLCipher-encrypted databases (Room v9) remain readable across upgrades without data loss.
    - Legacy `DatabaseKeyProvider` storage (`db_key.iv` + `db_key.enc` without `db_key.meta`) unwraps cleanly.
    - Existing `.hjbackup` v1 files decrypt and merge identically (`BackupFormatTest`, `docs/backup-format/hjbackup.py`, and `docs/backup-format/test-vectors/`).
+   - Wrong-key and wrong-passphrase attempts fail cleanly without modifying active data.
 2. **Fail-closed & downgrade protection**:
    - `HealthJournalDatabase.create()` never silently falls back to `notEncrypted()` when SQLCipher fails to load or migration fails.
-   - `BackupContainer` and algorithm registries reject unknown container versions, KDF IDs, cipher IDs, KEM IDs, wrapping versions, non-zero reserved bytes, and out-of-bounds Argon2 parameters before key derivation, with zero silent downgrade.
+   - `BackupContainer` and algorithm registries reject unknown `kdf_alg`, `aead_alg`, `kem_alg`, container versions, wrapping versions, non-zero reserved bytes, and out-of-bounds Argon2 parameters before key derivation or modifying active data, with zero silent downgrade.
 3. **Database key lifecycle, migration & recovery**:
    - `PlainToEncryptedMigrationTest` and `MigrationChainTest` verify atomic migration, row-count/version checks, WAL/SHM/journal sidecar preservation, `isSetAside` guard, and `CleanupIncomplete` retry.
-   - `DatabaseKeyProvider` rotation tests (Robolectric + `DatabaseKeyProviderTest` on emulator) verify StrongBox-to-TEE `ProviderException` fallback, successful key-wrapping rotation, and rollback on interrupted rotation.
-   - `FreshDatabaseBackupSnapshot` verifies lost-key restore decrypts and validates before `DatabaseRecovery.deleteUnreadableData(context)` runs, and backup creation passes read-back verification.
+   - `DatabaseKeyProvider` rotation tests (Robolectric + `DatabaseKeyProviderTest` on emulator) verify broad `ProviderException` StrongBox-to-TEE fallback, successful key-wrapping rotation, and rollback on interrupted rotation.
+   - `FreshDatabaseBackupSnapshot` verifies lost-key restore decrypts, imports, and verifies in a temp DB before deleting unreadable data, and backup `write()` verifies read-back without truncating or overwriting a previously valid backup file on failure.
 4. **Architecture, privacy & release integrity**:
-   - `ArchitectureGuardrailsTest`, `PrivacyChecksTest` (no `INTERNET` in merged manifests), and `BackupRulesTest` (excluding `db_key.meta` and staged `.new`/`.prev` files) pass.
-   - `AppContainer` wires `:domain`/`:data` without Hilt, boots DB off the main thread, and keeps `AppLockManager` process-scoped.
-   - Release build (`assembleRelease`) passes with `isDebuggable = false`, `isMinifyEnabled = true`, private CI signing config, isolated `contents: write` release job, SHA-384 checksums, and `:data:connectedDebugAndroidTest` (`DatabaseKeyProviderTest`, `SqlCipherDatabaseTest`) passing on the CI emulator job.
+   - `ArchitectureGuardrailsTest`, `RepositoryGuardrailsTest`, `PrivacyChecksTest` (no `INTERNET` in merged manifests), and `BackupRulesTest` (excluding `db_key.meta` and staged `.new`/`.prev` files) pass.
+   - Hilt (`DataPortsModule` / ADR 0035) keeps `:domain` and `:data` DI-free, initializes `HealthJournalDatabase` lazily off the main thread with `StateFlow` status, and keeps `AppLockManager` process-scoped.
+   - Release CI (`assembleRelease`) outputs a non-debuggable (`isDebuggable = false`), R8-minified APK signed with a private CI secret alongside a `.sha384` checksum in an isolated `contents: write` job, and `:data:connectedDebugAndroidTest` (`DatabaseKeyProviderTest`, `SqlCipherDatabaseTest`) passes on the CI emulator job.
