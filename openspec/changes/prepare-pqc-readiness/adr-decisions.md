@@ -1,0 +1,3 @@
+# Architecture Decision Records
+
+- [ADR 0041: Cryptographic Agility and Post-Quantum Readiness](../../../docs/adr/0041-cryptographic-agility-and-pqc-readiness.md) — **Proposed (supersedes ADR-0035)**: Establishes NIST PQC algorithm classification, fail-closed cryptographic agility in `:domain`/`:data`, fail-closed DB encryption (no `notEncrypted()` fallback) with local Keystore AES-256-GCM metadata versioning and atomic rotation, `.hjbackup` v1 preservation with `FreshDatabaseBackupSnapshot` and v2 ML-KEM extension path, manual `AppContainer` DI per ADR 0003, and Android APK signing / isolated CI release / SHA-384 provenance governance.
