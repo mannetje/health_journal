@@ -329,6 +329,7 @@ Key architectural choices are preserved in [`docs/adr/`](docs/adr/):
 - [ADR 0038: Bounded contexts and tactical roles](docs/adr/0038-bounded-contexts-and-tactical-roles.md)
 - [ADR 0039: Use case or handler](docs/adr/0039-use-case-or-handler.md)
 - [ADR 0040: Adaptive layouts without a window-size library](docs/adr/0040-adaptive-layouts-without-window-size-library.md)
+- [ADR 0041: Cryptographic Agility and Post-Quantum Readiness](docs/adr/0041-cryptographic-agility-and-pqc-readiness.md)
 
 ---
 
